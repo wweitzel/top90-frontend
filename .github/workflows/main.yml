@@ -47,9 +47,9 @@ jobs:
         with:
           path: node_modules/
           key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: build
+      - name: Install dependencies
+        if: steps.dependency-restore.outputs.cache-hit != 'true'
+        run: npm i
       - name: Run unit tests
         run: npm run test
   deploy:
