@@ -5,6 +5,7 @@ import Fixture from './pages/Fixture';
 import Fixtures from './pages/Fixtures';
 import Goal from './pages/Goal';
 import Goals from './pages/Goals';
+import Slop from './pages/Slop';
 
 import {createBrowserRouter, RouterProvider} from 'react-router-dom';
 
@@ -31,6 +32,11 @@ const router = createBrowserRouter(
         {
           path: '/fixtures/:fixtureId',
           element: <Fixture />,
+          errorElement: <Error />,
+        },
+        {
+          path: '/slop',
+          element: <Slop />,
           errorElement: <Error />,
         },
       ],
