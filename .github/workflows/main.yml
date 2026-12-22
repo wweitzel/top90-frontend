@@ -11,10 +11,10 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       - name: Restore cached dependencies
         id: dependency-restore
-        uses: actions/cache/restore@v3
+        uses: actions/cache/restore@v4
         with:
           path: node_modules/
           key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
@@ -22,7 +22,7 @@ jobs:
         run: npm i
       - name: Save dependency cache
         id: dependency-save
-        uses: actions/cache/save@v3
+        uses: actions/cache/save@v4
         with:
           path: node_modules/
           key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
@@ -31,7 +31,7 @@ jobs:
       - name: Build
         run: npm run build
         # Upload repo with built files and dependencies for use in subsequent jobs
-      - uses: actions/upload-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
           name: build
           path: build
@@ -40,16 +40,16 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       - name: Restore cached dependencies
         id: dependency-restore
-        uses: actions/cache/restore@v3
+        uses: actions/cache/restore@v4
         with:
           path: node_modules/
           key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
-      - uses: actions/download-artifact@v3
-        with:
-          name: build
+      - name: Install dependencies
+        if: steps.dependency-restore.outputs.cache-hit != 'true'
+        run: npm i
       - name: Run unit tests
         run: npm run test
   deploy:
@@ -58,7 +58,7 @@ jobs:
     if: github.ref_name == 'master'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v3
+      - uses: actions/download-artifact@v4
         with:
           name: build
           path: build
