@@ -12,6 +12,7 @@ const router = createBrowserRouter(
   [
     {
       element: <Header />,
+      errorElement: <Error />,
       children: [
         {
           path: '/',
@@ -32,6 +33,10 @@ const router = createBrowserRouter(
           path: '/fixtures/:fixtureId',
           element: <Fixture />,
           errorElement: <Error />,
+        },
+        {
+          path: '*',
+          element: <Error />,
         },
       ],
     },
