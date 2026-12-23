@@ -117,7 +117,12 @@ function ErrorPage() {
       setBall(next);
     }, 20);
 
-    return (
+    return () => window.clearInterval(id);
+  }, []);
+
+  const goalLeft = FIELD_W / 2 - GOAL_W / 2;
+
+  return (
     <div className="app-shell">
       <div className="app-container" style={{maxWidth: '760px', paddingTop: '28px'}}>
         <Link to="/" className="back-link">
@@ -125,13 +130,18 @@ function ErrorPage() {
         </Link>
         <div className="d-flex flex-column align-items-center" style={{paddingTop: '10px'}}>
           <p className="eyebrow">404</p>
-          <h1 className="hero-title" style={{textAlign: 'center', fontSize: 'clamp(1.8rem, 4vw, 2.8rem)'}}>
+          <h1
+            className="hero-title"
+            style={{textAlign: 'center', fontSize: 'clamp(1.8rem, 4vw, 2.8rem)'}}
+          >
             Offside. <span className="highlight">This page doesn’t exist.</span>
           </h1>
           <p className="hero-subtitle" style={{textAlign: 'center', marginBottom: '18px'}}>
             The page you’re looking for wandered out of position. Take a shot while you’re here.
           </p>
-          <div className="mb-2 fw-semibold" style={{color: 'var(--t90-text)'}}>{message}</div>
+          <div className="mb-2 fw-semibold" style={{color: 'var(--t90-text)'}}>
+            {message}
+          </div>
           <div className="mb-3" style={{color: 'var(--t90-text-muted)'}}>
             <span className="me-3">
               Goals: <strong style={{color: 'var(--t90-text)'}}>{score}</strong>
@@ -227,7 +237,9 @@ function ErrorPage() {
           </svg>
 
           <div className="d-flex align-items-center gap-3 mt-3" style={{width: 'min(360px, 100%)'}}>
-            <label className="form-label mb-0" style={{minWidth: '48px'}}>Aim</label>
+            <label className="form-label mb-0" style={{minWidth: '48px'}}>
+              Aim
+            </label>
             <input
               type="range"
               className="form-range"
@@ -239,7 +251,9 @@ function ErrorPage() {
             />
           </div>
           <div className="d-flex align-items-center gap-3 mt-1" style={{width: 'min(360px, 100%)'}}>
-            <label className="form-label mb-0" style={{minWidth: '48px'}}>Power</label>
+            <label className="form-label mb-0" style={{minWidth: '48px'}}>
+              Power
+            </label>
             <input
               type="range"
               className="form-range"
