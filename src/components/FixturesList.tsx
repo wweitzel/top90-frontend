@@ -40,10 +40,7 @@ function FixturesList({fixtures, leagues, maxPerLeague, onlyUpcoming}: FixturesL
   return (
     <div className="fixtures-groups">
       {filteredLeagues.map((league) => {
-        const leagueFixtures = fixturesForLeague(fixtures, league.id, onlyUpcoming).slice(
-          0,
-          limit
-        );
+        const leagueFixtures = fixturesForLeague(fixtures, league.id, onlyUpcoming).slice(0, limit);
         return (
           <section key={league.id} className="league-group" data-cy="fixture-group">
             <div className="league-header">

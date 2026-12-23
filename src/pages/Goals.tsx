@@ -1,13 +1,13 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {ChevronDown, ChevronUp, Funnel} from 'react-bootstrap-icons';
 import {useOutletContext} from 'react-router-dom';
-import {Funnel, ChevronDown, ChevronUp} from 'react-bootstrap-icons';
 import Input from '../components/Input';
 import Select from '../components/Select';
 import Video from '../components/Video';
+import {useWindowSize} from '../hooks/useWindowSize';
 import {deleteGoal, getGoals, GetGoalsFilter, GetGoalsResponse, Goal} from '../lib/api/goals';
 import {Player, searchPlayers, SearchPlayersResponse} from '../lib/api/players';
 import {getTeams, GetTeamsResponse} from '../lib/api/teams';
-import {useWindowSize} from '../hooks/useWindowSize';
 
 const PAGE_SIZE = 6;
 
@@ -48,52 +48,49 @@ function Goals() {
     [searchInput, selectedLeagueId, selectedTeamId, selectedPlayer]
   );
 
-  const fetchGoals = useCallback(
-    async (opts: {reset: boolean; filter?: GetGoalsFilter}) => {
-      const {reset, filter} = opts;
-      const nextSkip = reset ? 0 : goalsLengthRef.current;
-      const activeFilter = filter ?? filtersRef.current;
+  const fetchGoals = useCallback(async (opts: {reset: boolean; filter?: GetGoalsFilter}) => {
+    const {reset, filter} = opts;
+    const nextSkip = reset ? 0 : goalsLengthRef.current;
+    const activeFilter = filter ?? filtersRef.current;
 
-      const requestId = ++requestIdRef.current;
-      inFlightRef.current = true;
-      if (reset) {
-        setLoading(true);
-      } else {
-        setLoadingMore(true);
-      }
+    const requestId = ++requestIdRef.current;
+    inFlightRef.current = true;
+    if (reset) {
+      setLoading(true);
+    } else {
+      setLoadingMore(true);
+    }
 
-      try {
-        const data: GetGoalsResponse = await getGoals(
-          {skip: nextSkip, limit: PAGE_SIZE},
-          activeFilter
-        );
-        if (requestId !== requestIdRef.current) return;
+    try {
+      const data: GetGoalsResponse = await getGoals(
+        {skip: nextSkip, limit: PAGE_SIZE},
+        activeFilter
+      );
+      if (requestId !== requestIdRef.current) return;
 
-        const newGoals = data?.goals || [];
-        setGoals((prev) => {
-          const merged = reset ? newGoals : [...prev, ...newGoals];
-          const seen = new Set<string>();
-          const deduped = merged.filter((g) => {
-            const id = String(g.id);
-            if (seen.has(id)) return false;
-            seen.add(id);
-            return true;
-          });
-          setTotal(data?.total ?? deduped.length);
-          setHasMore(deduped.length < (data?.total ?? deduped.length));
-          goalsLengthRef.current = deduped.length;
-          return deduped;
+      const newGoals = data?.goals || [];
+      setGoals((prev) => {
+        const merged = reset ? newGoals : [...prev, ...newGoals];
+        const seen = new Set<string>();
+        const deduped = merged.filter((g) => {
+          const id = String(g.id);
+          if (seen.has(id)) return false;
+          seen.add(id);
+          return true;
         });
-      } finally {
-        if (requestId === requestIdRef.current) {
-          setLoading(false);
-          setLoadingMore(false);
-          inFlightRef.current = false;
-        }
+        setTotal(data?.total ?? deduped.length);
+        setHasMore(deduped.length < (data?.total ?? deduped.length));
+        goalsLengthRef.current = deduped.length;
+        return deduped;
+      });
+    } finally {
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+        setLoadingMore(false);
+        inFlightRef.current = false;
       }
-    },
-    []
-  );
+    }
+  }, []);
 
   function applyFilter(nextFilter: GetGoalsFilter) {
     filtersRef.current = nextFilter;
@@ -127,13 +124,7 @@ function Goals() {
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        if (
-          entry.isIntersecting &&
-          !loading &&
-          !loadingMore &&
-          !inFlightRef.current &&
-          hasMore
-        ) {
+        if (entry.isIntersecting && !loading && !loadingMore && !inFlightRef.current && hasMore) {
           fetchGoals({reset: false});
         }
       },
@@ -360,9 +351,7 @@ function Goals() {
 
           <div className="feed-status" aria-live="polite">
             {loadingMore && <span className="feed-status-pill">Loading more goals…</span>}
-            {!loadingMore && hasMore && (
-              <span className="feed-status-muted">Scroll for more</span>
-            )}
+            {!loadingMore && hasMore && <span className="feed-status-muted">Scroll for more</span>}
             {!loadingMore && !hasMore && goals.length > 0 && (
               <span className="feed-status-muted">You’re all caught up.</span>
             )}

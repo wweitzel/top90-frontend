@@ -9,11 +9,13 @@ function Fixtures() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([getFixtures({todayOnly: true}), getLeagues()]).then(([fixturesData, leaguesData]) => {
-      setGetFixturesResponse(fixturesData);
-      setGetLeaguesResponse(leaguesData);
-      setLoading(false);
-    });
+    Promise.all([getFixtures({todayOnly: true}), getLeagues()]).then(
+      ([fixturesData, leaguesData]) => {
+        setGetFixturesResponse(fixturesData);
+        setGetLeaguesResponse(leaguesData);
+        setLoading(false);
+      }
+    );
   }, []);
 
   const count = getFixturesResponse?.fixtures?.length ?? 0;

@@ -73,7 +73,12 @@ function Select({
           >
             <span
               className="d-inline-block align-middle"
-              style={{maxWidth: 'calc(100% - 16px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}
+              style={{
+                maxWidth: 'calc(100% - 16px)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
             >
               {currentOption?.displayName || 'All'}
             </span>
@@ -85,7 +90,15 @@ function Select({
             role="menu"
           >
             {showSearchInput && (
-              <div style={{padding: '8px 6px 6px', position: 'sticky', top: 0, background: 'inherit', zIndex: 1}}>
+              <div
+                style={{
+                  padding: '8px 6px 6px',
+                  position: 'sticky',
+                  top: 0,
+                  background: 'inherit',
+                  zIndex: 1,
+                }}
+              >
                 <input
                   type="text"
                   className="form-control"

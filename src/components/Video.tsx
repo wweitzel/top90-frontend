@@ -133,13 +133,7 @@ function Video({goal, onDelete}: Props) {
         <div className="goal-card-reveal-shimmer" />
       </div>
       <div className="goal-card-media">
-        <video
-          poster={getThumbnailUrl(goal)}
-          controls
-          playsInline
-          muted={true}
-          preload="metadata"
-        >
+        <video poster={getThumbnailUrl(goal)} controls playsInline muted={true} preload="metadata">
           <source src={getVideoUrl(goal)} type="video/mp4"></source>
         </video>
       </div>

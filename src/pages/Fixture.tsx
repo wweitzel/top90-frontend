@@ -52,7 +52,10 @@ function Fixture() {
 
       <section className="page-hero compact" style={{paddingTop: '10px'}}>
         <p className="eyebrow">Fixture</p>
-        <h1 className="hero-title" style={{fontSize: 'clamp(1.7rem, 4vw, 2.6rem)', marginBottom: '6px'}}>
+        <h1
+          className="hero-title"
+          style={{fontSize: 'clamp(1.7rem, 4vw, 2.6rem)', marginBottom: '6px'}}
+        >
           Match goals
         </h1>
         <p className="hero-subtitle">Every goal from this match, all in one place.</p>
@@ -60,7 +63,10 @@ function Fixture() {
 
       {loading && (
         <div aria-busy="true" aria-label="Loading fixture">
-          <div className="loading-skeleton" style={{height: '96px', borderRadius: '16px', margin: '16px 0 24px'}}></div>
+          <div
+            className="loading-skeleton"
+            style={{height: '96px', borderRadius: '16px', margin: '16px 0 24px'}}
+          ></div>
           <div className="goals-grid">
             {[0, 1].map((i) => (
               <div className="skeleton-card" key={i}>

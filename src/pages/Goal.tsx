@@ -29,7 +29,10 @@ function Goal() {
 
       <section className="page-hero compact" style={{paddingTop: '10px'}}>
         <p className="eyebrow">Goal</p>
-        <h1 className="hero-title" style={{fontSize: 'clamp(1.7rem, 4vw, 2.4rem)', marginBottom: '6px'}}>
+        <h1
+          className="hero-title"
+          style={{fontSize: 'clamp(1.7rem, 4vw, 2.4rem)', marginBottom: '6px'}}
+        >
           The moment
         </h1>
         <p className="hero-subtitle">Watch the clip and jump to the full fixture.</p>
