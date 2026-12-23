@@ -9,9 +9,9 @@ interface Props {
 function Input({label, placeholder, value, onInput, onEnterKeyDown}: Props) {
   return (
     <div className="w-100">
-      <label className="form-label text-muted">{label}</label>
+      <label className="form-label">{label}</label>
       <input
-        className="form-control rounded-pill shadow-sm"
+        className="form-control search-input"
         placeholder={placeholder}
         value={value}
         onInput={(e: React.ChangeEvent<HTMLInputElement>) => onInput(e.target.value)}

@@ -1,13 +1,14 @@
 import {formatDistance} from 'date-fns';
 import Cookies from 'js-cookie';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {API_BASE_URL} from '../lib/api/core';
 import {Goal} from '../lib/api/goals';
 import {cloudfrontEnabled} from '../lib/utils';
 
-const DEFAULT_BUTTON_TEXT = 'Copy Link';
-const CLICKED_BUTTON_TEXT = 'Link Copied';
+const DEFAULT_BUTTON_TEXT = 'Copy link';
+const CLICKED_BUTTON_TEXT = 'Copied!';
+const FAILED_BUTTON_TEXT = 'Copy failed';
 const CLOUDFRONT_BASE_URL = 'https://s3-redditsoccergoals.top90.io/';
 const REDDIT_COMMENTS_BASE_URL = 'https://www.reddit.com/r/soccer/comments/';
 
@@ -21,6 +22,8 @@ function Video({goal, onDelete}: Props) {
   const [buttonText, setButtonText] = useState(DEFAULT_BUTTON_TEXT);
   const [timer, setTimer] = useState<ReturnType<typeof setTimeout>>();
   const [disableButton, setDisableButton] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
+  const cardRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setLoggedIn(!!Cookies.get('top90-logged-in'));
@@ -32,11 +35,60 @@ function Video({goal, onDelete}: Props) {
     };
   });
 
-  function copyShareUrl() {
-    const goalUrl = `${API_BASE_URL}/message_preview/${goal.id}`;
-    navigator.clipboard.writeText(goalUrl);
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
 
-    setButtonText(CLICKED_BUTTON_TEXT);
+    if (typeof IntersectionObserver === 'undefined') {
+      setIsVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
+      },
+      {threshold: 0.12, rootMargin: '0px 0px -40px 0px'}
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  async function copyTextToClipboard(text: string) {
+    if (navigator.clipboard?.writeText && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.left = '-9999px';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    if (!ok) throw new Error('Copy command failed');
+  }
+
+  async function copyShareUrl() {
+    const shareBase = API_BASE_URL.startsWith('http') ? API_BASE_URL : 'https://api.top90.io';
+    const goalUrl = `${shareBase}/message_preview/${goal.id}`;
+
+    try {
+      await copyTextToClipboard(goalUrl);
+      setButtonText(CLICKED_BUTTON_TEXT);
+    } catch {
+      setButtonText(FAILED_BUTTON_TEXT);
+    }
+
     setDisableButton(true);
 
     const timeout = setTimeout(() => {
@@ -72,57 +124,67 @@ function Video({goal, onDelete}: Props) {
   }
 
   return (
-    <div key={goal.redditPostTitle}>
-      <h6>{goal.redditPostTitle}</h6>
-      <video
-        poster={getThumbnailUrl(goal)}
-        className="shadow-sm w-100"
-        controls
-        playsInline
-        muted={true}
-      >
-        <source src={getVideoUrl(goal)} type="video/mp4"></source>
-      </video>
-      <div className="d-flex justify-content-between align-items-center">
-        <div>
-          <button
-            onClick={() => copyShareUrl()}
-            disabled={disableButton}
-            className="btn btn-outline-secondary btn-sm border-0"
-          >
-            {buttonText}
-          </button>
-          <a
-            href={`${REDDIT_COMMENTS_BASE_URL}${getPostId(goal.redditFullname)}`}
-            target="_blank"
-            className="btn btn-outline-secondary btn-sm border-0"
-          >
-            Comments
-          </a>
-          <Link
-            key={goal.fixtureId}
-            to={`/fixtures/${goal.fixtureId}`}
-            className="btn btn-outline-secondary btn-sm border-0"
-          >
-            Fixture
-          </Link>
-          {loggedIn && (
+    <article
+      ref={cardRef}
+      className={`goal-card reveal-card ${isVisible ? 'is-visible' : ''}`}
+      key={goal.redditPostTitle}
+    >
+      <div className="goal-card-reveal-fill" aria-hidden="true">
+        <div className="goal-card-reveal-shimmer" />
+      </div>
+      <div className="goal-card-media">
+        <video
+          poster={getThumbnailUrl(goal)}
+          controls
+          playsInline
+          muted={true}
+          preload="metadata"
+        >
+          <source src={getVideoUrl(goal)} type="video/mp4"></source>
+        </video>
+      </div>
+      <div className="goal-card-body">
+        <h3 className="goal-card-title" title={goal.redditPostTitle}>
+          {goal.redditPostTitle}
+        </h3>
+        <div className="goal-card-footer">
+          <div className="goal-card-actions">
             <button
-              onClick={() => {
-                onDelete && onDelete();
-              }}
+              onClick={() => copyShareUrl()}
               disabled={disableButton}
-              className="btn btn-outline-danger btn-sm border-0"
+              className="card-action"
+              type="button"
             >
-              Delete
+              {buttonText}
             </button>
-          )}
-        </div>
-        <div style={{fontSize: '14px'}} className="text-muted me-2">
-          {formatDateAgo(new Date(goal.redditPostCreatedAt))}
+            <a
+              href={`${REDDIT_COMMENTS_BASE_URL}${getPostId(goal.redditFullname)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="card-action"
+            >
+              Comments
+            </a>
+            <Link key={goal.fixtureId} to={`/fixtures/${goal.fixtureId}`} className="card-action">
+              Fixture
+            </Link>
+            {loggedIn && (
+              <button
+                onClick={() => {
+                  onDelete && onDelete();
+                }}
+                disabled={disableButton}
+                className="card-action danger"
+                type="button"
+              >
+                Delete
+              </button>
+            )}
+          </div>
+          <div className="goal-card-time">{formatDateAgo(new Date(goal.redditPostCreatedAt))}</div>
         </div>
       </div>
-    </div>
+    </article>
   );
 }
 
