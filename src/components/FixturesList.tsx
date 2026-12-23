@@ -22,11 +22,11 @@ function leaguesForFixtures(
 }
 
 function fixturesForLeague(fixtures: Fixture[], leagueId: number, onlyUpcoming?: boolean) {
-  fixtures = fixtures.filter((fixture) => fixture.leagueId === leagueId);
+  let result = fixtures.filter((fixture) => fixture.leagueId === leagueId);
   if (onlyUpcoming) {
-    return fixtures.filter((fixture) => new Date(fixture.date) > new Date());
+    return result.filter((fixture) => new Date(fixture.date) > new Date());
   }
-  return fixtures;
+  return result;
 }
 
 function FixturesList({fixtures, leagues, maxPerLeague, onlyUpcoming}: FixturesListProps) {
@@ -38,22 +38,30 @@ function FixturesList({fixtures, leagues, maxPerLeague, onlyUpcoming}: FixturesL
   const filteredLeagues = leaguesForFixtures(fixtures, leagues, onlyUpcoming);
 
   return (
-    <div className="btn-group-vertical text-muted w-100" role="group">
-      {filteredLeagues.map((league) => (
-        <div key={league.id} className="w-100" data-cy="fixture-group">
-          <div className="d-flex mb-3 mt-4 align-items-center">
-            <img src={league.logo} alt="League Logo" className="me-2" height={25} width={25}></img>
-            <div>{league.name}</div>
-          </div>
-          <div>
-            {fixturesForLeague(fixtures, league.id, onlyUpcoming)
-              .slice(0, limit)
-              .map((fixture) => (
+    <div className="fixtures-groups">
+      {filteredLeagues.map((league) => {
+        const leagueFixtures = fixturesForLeague(fixtures, league.id, onlyUpcoming).slice(0, limit);
+        return (
+          <section key={league.id} className="league-group" data-cy="fixture-group">
+            <div className="league-header">
+              <div className="league-badge">
+                <img src={league.logo} alt={`${league.name} logo`} loading="lazy"></img>
+              </div>
+              <div>
+                <h3 className="league-name">{league.name}</h3>
+                <p className="league-meta">
+                  {leagueFixtures.length} {leagueFixtures.length === 1 ? 'match' : 'matches'}
+                </p>
+              </div>
+            </div>
+            <div className="fixture-list">
+              {leagueFixtures.map((fixture) => (
                 <FixtureRow key={fixture.id} fixture={fixture} />
               ))}
-          </div>
-        </div>
-      ))}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }

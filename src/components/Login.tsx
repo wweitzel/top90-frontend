@@ -36,35 +36,44 @@ function Login() {
   return (
     <div>
       {!loggedIn && (
-        <>
-          <input
-            className="form-control rounded-pill shadow-sm"
-            placeholder={'Username'}
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
-          <input
-            type="password"
-            className="form-control rounded-pill shadow-sm mt-2"
-            placeholder={'Password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <div className="d-grid gap-2 mt-3">
-            <button onClick={() => onLogin()} className="btn btn-primary btn-md">
-              Login
+        <div className="d-grid gap-2">
+          <div>
+            <label className="form-label">Username</label>
+            <input
+              className="form-control"
+              placeholder={'Username'}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="username"
+            />
+          </div>
+          <div>
+            <label className="form-label">Password</label>
+            <input
+              type="password"
+              className="form-control"
+              placeholder={'Password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+            />
+          </div>
+          <div className="d-grid mt-2">
+            <button onClick={() => onLogin()} className="btn btn-accent">
+              Sign in
             </button>
           </div>
-        </>
+        </div>
       )}
       {loggedIn && (
-        <>
-          <div className="d-grid gap-2 mt-2">
-            <button onClick={() => onLogout()} className="btn btn-outline-danger btn-md">
-              Logout
+        <div>
+          <p style={{color: 'var(--t90-text-muted)'}}>You are signed in.</p>
+          <div className="d-grid">
+            <button onClick={() => onLogout()} className="btn btn-outline-danger">
+              Log out
             </button>
           </div>
-        </>
+        </div>
       )}
     </div>
   );

@@ -1,128 +1,164 @@
-import {useEffect, useState} from 'react';
-import ReactPaginate from 'react-paginate';
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {ChevronDown, ChevronUp, Funnel} from 'react-bootstrap-icons';
 import {useOutletContext} from 'react-router-dom';
 import Input from '../components/Input';
 import Select from '../components/Select';
 import Video from '../components/Video';
-import {Pagination} from '../lib/api/core';
+import {useWindowSize} from '../hooks/useWindowSize';
 import {deleteGoal, getGoals, GetGoalsFilter, GetGoalsResponse, Goal} from '../lib/api/goals';
 import {Player, searchPlayers, SearchPlayersResponse} from '../lib/api/players';
 import {getTeams, GetTeamsResponse} from '../lib/api/teams';
 
-const defaultPagination: Pagination = {skip: 0, limit: 5};
+const PAGE_SIZE = 6;
 
 function Goals() {
-  const [pagination, setPagination] = useState(defaultPagination);
-  const [currentPage, setCurrentPage] = useState(0);
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [total, setTotal] = useState(0);
   const [selectedLeagueId, setSelectedLeagueId] = useState<number>();
   const [selectedTeamId, setSelectedTeamId] = useState<number>();
   const [selectedPlayer, setSelectedPlayer] = useState<Player>();
   const [searchInput, setSearchInput] = useState('');
-  const [getGoalsResponse, setGetGoalsResponse] = useState<GetGoalsResponse>();
   const [getTeamsResponse, setGetTeamsResponse] = useState<GetTeamsResponse>();
   const [searchPlayersResponse, setSearchPlayersResponse] = useState<SearchPlayersResponse>();
-  const [_, setResetFn] = useOutletContext<[Function, React.Dispatch<Function>]>();
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const {isMobile} = useWindowSize();
+  const [, setResetFn] = useOutletContext<[Function, React.Dispatch<Function>]>();
 
-  const pageCount = Math.ceil(
-    (getGoalsResponse ? getGoalsResponse.total : 0) / (pagination.limit || defaultPagination.limit)
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const requestIdRef = useRef(0);
+  const inFlightRef = useRef(false);
+  const goalsLengthRef = useRef(0);
+  const filtersRef = useRef<GetGoalsFilter>({});
+
+  useEffect(() => {
+    goalsLengthRef.current = goals.length;
+  }, [goals.length]);
+
+  const buildFilter = useCallback(
+    (overrides?: Partial<GetGoalsFilter>): GetGoalsFilter => ({
+      searchTerm: searchInput,
+      leagueId: selectedLeagueId,
+      teamId: selectedTeamId,
+      playerId: selectedPlayer?.id,
+      ...overrides,
+    }),
+    [searchInput, selectedLeagueId, selectedTeamId, selectedPlayer]
   );
 
-  function reset() {
-    setGetGoalsResponse(undefined);
-    getGoals().then((data) => setGetGoalsResponse(data));
+  const fetchGoals = useCallback(async (opts: {reset: boolean; filter?: GetGoalsFilter}) => {
+    const {reset, filter} = opts;
+    const nextSkip = reset ? 0 : goalsLengthRef.current;
+    const activeFilter = filter ?? filtersRef.current;
 
+    const requestId = ++requestIdRef.current;
+    inFlightRef.current = true;
+    if (reset) {
+      setLoading(true);
+    } else {
+      setLoadingMore(true);
+    }
+
+    try {
+      const data: GetGoalsResponse = await getGoals(
+        {skip: nextSkip, limit: PAGE_SIZE},
+        activeFilter
+      );
+      if (requestId !== requestIdRef.current) return;
+
+      const newGoals = data?.goals || [];
+      setGoals((prev) => {
+        const merged = reset ? newGoals : [...prev, ...newGoals];
+        const seen = new Set<string>();
+        const deduped = merged.filter((g) => {
+          const id = String(g.id);
+          if (seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        });
+        setTotal(data?.total ?? deduped.length);
+        setHasMore(deduped.length < (data?.total ?? deduped.length));
+        goalsLengthRef.current = deduped.length;
+        return deduped;
+      });
+    } finally {
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+        setLoadingMore(false);
+        inFlightRef.current = false;
+      }
+    }
+  }, []);
+
+  function applyFilter(nextFilter: GetGoalsFilter) {
+    filtersRef.current = nextFilter;
+    setGoals([]);
+    setTotal(0);
+    setHasMore(false);
+    goalsLengthRef.current = 0;
+    fetchGoals({reset: true, filter: nextFilter});
+  }
+
+  function reset() {
+    const emptyFilter: GetGoalsFilter = {};
     setSelectedLeagueId(undefined);
     setSelectedTeamId(undefined);
     setSelectedPlayer(undefined);
     setSearchInput('');
-    setCurrentPage(0);
-    setPagination(defaultPagination);
+    applyFilter(emptyFilter);
   }
 
   useEffect(() => {
     setResetFn(() => () => reset());
-    getGoals().then((data) => {
-      setGetGoalsResponse(data);
-    });
+    filtersRef.current = {};
+    fetchGoals({reset: true, filter: {}});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function handlePageClick(selectedItem: {selected: number}) {
-    window.stop();
-    const newOffset = selectedItem.selected * pagination.limit;
-    const getGoalsFilter: GetGoalsFilter = {
-      searchTerm: searchInput,
-      leagueId: selectedLeagueId,
-      teamId: selectedTeamId,
-      playerId: selectedPlayer?.id,
-    };
-    setGetGoalsResponse(undefined);
-    getGoals({...pagination, skip: newOffset}, getGoalsFilter).then((data) =>
-      setGetGoalsResponse(data)
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry.isIntersecting && !loading && !loadingMore && !inFlightRef.current && hasMore) {
+          fetchGoals({reset: false});
+        }
+      },
+      {root: null, rootMargin: '400px 0px', threshold: 0}
     );
 
-    setCurrentPage(selectedItem.selected);
-    setPagination({...pagination, skip: newOffset});
-  }
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [fetchGoals, hasMore, loading, loadingMore]);
 
   function handleSubmit() {
-    const getGoalsFilter: GetGoalsFilter = {
-      searchTerm: searchInput,
-      leagueId: selectedLeagueId,
-      teamId: selectedTeamId,
-      playerId: selectedPlayer?.id,
-    };
-    setGetGoalsResponse(undefined);
-    getGoals(defaultPagination, getGoalsFilter).then((data) => setGetGoalsResponse(data));
-
-    setCurrentPage(0);
-    setPagination(defaultPagination);
+    const filter = buildFilter();
+    applyFilter(filter);
   }
 
   function handleSelectedLeagueChange(value: string) {
-    const selectedLeagueId = value;
-    const getGoalsFilter: GetGoalsFilter = {
-      searchTerm: searchInput,
-      leagueId: parseInt(selectedLeagueId),
-      teamId: selectedTeamId,
-      playerId: selectedPlayer?.id,
-    };
-    setGetGoalsResponse(undefined);
-    getGoals(defaultPagination, getGoalsFilter).then((data) => setGetGoalsResponse(data));
-
-    setSelectedLeagueId(parseInt(selectedLeagueId));
-    setPagination(defaultPagination);
-    setCurrentPage(0);
+    const nextLeagueId = value && Number(value) ? Number(value) : undefined;
+    const nextFilter = buildFilter({leagueId: nextLeagueId});
+    setSelectedLeagueId(nextLeagueId);
+    applyFilter(nextFilter);
   }
 
   function handleSelectedTeamChange(value: string) {
-    const selectedTeamId = value;
-    const getGoalsFilter: GetGoalsFilter = {
-      searchTerm: searchInput,
-      leagueId: selectedLeagueId,
-      teamId: parseInt(selectedTeamId),
-      playerId: selectedPlayer?.id,
-    };
-    setGetGoalsResponse(undefined);
-    getGoals(defaultPagination, getGoalsFilter).then((data) => setGetGoalsResponse(data));
-
-    setSelectedTeamId(parseInt(selectedTeamId));
-    setPagination(defaultPagination);
-    setCurrentPage(0);
+    const nextTeamId = value && Number(value) ? Number(value) : undefined;
+    const nextFilter = buildFilter({teamId: nextTeamId});
+    setSelectedTeamId(nextTeamId);
+    applyFilter(nextFilter);
   }
 
   function handleSelectedPlayerChange(player: Player) {
-    const getGoalsFilter: GetGoalsFilter = {
-      searchTerm: searchInput,
-      leagueId: selectedLeagueId,
-      teamId: selectedTeamId,
-      playerId: player.id,
-    };
-
-    setGetGoalsResponse(undefined);
-    getGoals(defaultPagination, getGoalsFilter).then((data) => setGetGoalsResponse(data));
-    setSelectedPlayer(player);
-    setPagination(defaultPagination);
-    setCurrentPage(0);
+    const nextPlayer = player?.id ? player : undefined;
+    const nextFilter = buildFilter({playerId: nextPlayer?.id});
+    setSelectedPlayer(nextPlayer);
+    applyFilter(nextFilter);
   }
 
   function handleTeamSearchInputChange(value: string) {
@@ -141,13 +177,12 @@ function Goals() {
     deleteGoal(goal.id)
       .then((data) => {
         alert('Deleted ' + data.rowsAffected + ' goal(s)');
-        if (getGoalsResponse) {
-          const updatedGoals = getGoalsResponse.goals.filter((g) => g.id !== goal.id);
-          setGetGoalsResponse({
-            ...getGoalsResponse,
-            goals: updatedGoals,
-          });
-        }
+        setGoals((prev) => {
+          const updated = prev.filter((g) => g.id !== goal.id);
+          goalsLengthRef.current = updated.length;
+          return updated;
+        });
+        setTotal((t) => Math.max(0, t - 1));
       })
       .catch((error) => {
         const message = error?.response?.data?.message;
@@ -155,110 +190,174 @@ function Goals() {
       });
   }
 
+  const hasFilters = Boolean(searchInput || selectedLeagueId || selectedTeamId || selectedPlayer);
+
   return (
     <div id="home" role="tabpanel" aria-labelledby="home-tab">
-      <div className="mt-3">
-        <div className="d-flex">
-          <Select
-            label={'League'}
-            options={[
-              {key: 1, value: 1, displayName: 'World Cup'},
-              {key: 2, value: 2, displayName: 'Champions League'},
-              {key: 3, value: 3, displayName: 'Europa League'},
-              {key: 39, value: 39, displayName: 'Premier League'},
-              {key: 45, value: 45, displayName: 'FA Cup'},
-              {key: 48, value: 48, displayName: 'League Cup'},
-            ]}
-            value={selectedLeagueId}
-            onChange={handleSelectedLeagueChange}
-          ></Select>
-          <Select
-            label={'Team'}
-            options={
-              getTeamsResponse &&
-              getTeamsResponse.teams &&
-              getTeamsResponse.teams.map((team) => ({
-                key: team.id,
-                value: team.id,
-                displayName: team.name,
-              }))
-            }
-            value={selectedTeamId}
-            onChange={handleSelectedTeamChange}
-            onSearchChange={handleTeamSearchInputChange}
-            onFirstInteraction={() => getTeams().then((data) => setGetTeamsResponse(data))}
-            showSearchInput
-          ></Select>
-          <Select
-            label={'Player'}
-            options={
-              searchPlayersResponse &&
-              searchPlayersResponse.players &&
-              searchPlayersResponse.players.map((player) => ({
-                key: player.id,
-                value: player,
-                displayName: player.name,
-              }))
-            }
-            value={selectedPlayer}
-            onChange={handleSelectedPlayerChange}
-            onSearchChange={handlePlayerSearchInputChange}
-            onFirstInteraction={() =>
-              searchPlayers('').then((data) => setSearchPlayersResponse(data))
-            }
-            showSearchInput
-          ></Select>
-        </div>
-
-        <br />
-
-        <div className="d-flex">
-          <div className="flex-grow-1" style={{flexBasis: '0'}}>
-            <Input
-              label={'Keyword Search'}
-              placeholder={'Search anything'}
-              value={searchInput}
-              onInput={setSearchInput}
-              onEnterKeyDown={handleSubmit}
-            ></Input>
+      <section className="filter-panel" aria-label="Filters" style={{marginTop: '20px'}}>
+        {(isMobile || hasFilters) && (
+          <div className="filter-panel-header">
+            <div className="filter-panel-actions">
+              {hasFilters && <span className="filter-active-pill">Filters on</span>}
+              {hasFilters && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>
+                  Clear
+                </button>
+              )}
+              {isMobile && (
+                <button
+                  type="button"
+                  className={`btn btn-ghost btn-sm filter-toggle-btn ${hasFilters ? '' : 'alone'}`}
+                  onClick={() => setFiltersOpen((v) => !v)}
+                  aria-expanded={filtersOpen}
+                  aria-controls="goals-filter-body"
+                >
+                  <Funnel size={14} />
+                  <span>{filtersOpen ? 'Hide filters' : 'Show filters'}</span>
+                  {filtersOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                </button>
+              )}
+            </div>
           </div>
+        )}
+
+        {(!isMobile || filtersOpen) && (
+          <div id="goals-filter-body" className="filter-panel-body">
+            <div className="filter-grid">
+              <div className="filter-field">
+                <Select
+                  label={'League'}
+                  options={[
+                    {key: 1, value: 1, displayName: 'World Cup'},
+                    {key: 2, value: 2, displayName: 'Champions League'},
+                    {key: 3, value: 3, displayName: 'Europa League'},
+                    {key: 39, value: 39, displayName: 'Premier League'},
+                    {key: 45, value: 45, displayName: 'FA Cup'},
+                    {key: 48, value: 48, displayName: 'League Cup'},
+                  ]}
+                  value={selectedLeagueId}
+                  onChange={handleSelectedLeagueChange}
+                ></Select>
+              </div>
+              <div className="filter-field">
+                <Select
+                  label={'Team'}
+                  options={
+                    getTeamsResponse &&
+                    getTeamsResponse.teams &&
+                    getTeamsResponse.teams.map((team) => ({
+                      key: team.id,
+                      value: team.id,
+                      displayName: team.name,
+                    }))
+                  }
+                  value={selectedTeamId}
+                  onChange={handleSelectedTeamChange}
+                  onSearchChange={handleTeamSearchInputChange}
+                  onFirstInteraction={() => getTeams().then((data) => setGetTeamsResponse(data))}
+                  showSearchInput
+                ></Select>
+              </div>
+              <div className="filter-field">
+                <Select
+                  label={'Player'}
+                  options={
+                    searchPlayersResponse &&
+                    searchPlayersResponse.players &&
+                    searchPlayersResponse.players.map((player) => ({
+                      key: player.id,
+                      value: player,
+                      displayName: player.name,
+                    }))
+                  }
+                  value={selectedPlayer}
+                  onChange={handleSelectedPlayerChange}
+                  onSearchChange={handlePlayerSearchInputChange}
+                  onFirstInteraction={() =>
+                    searchPlayers('').then((data) => setSearchPlayersResponse(data))
+                  }
+                  showSearchInput
+                ></Select>
+              </div>
+              <div className="filter-field">
+                <Input
+                  label={'Keyword'}
+                  placeholder={'Search for a moment...'}
+                  value={searchInput}
+                  onInput={setSearchInput}
+                  onEnterKeyDown={handleSubmit}
+                ></Input>
+              </div>
+            </div>
+            <p className="filter-hint">
+              Tip: press <kbd>Enter</kbd> in the keyword field to search.
+            </p>
+          </div>
+        )}
+      </section>
+
+      <div className="feed-header">
+        <div>
+          <h2 className="feed-title">Latest goals</h2>
         </div>
-
-        <br />
-      </div>
-
-      {getGoalsResponse?.goals?.map((goal) => (
-        <div key={goal.id} data-cy="goal-container" className="mb-4">
-          <Video goal={goal} onDelete={() => handleDeleteGoal(goal)}></Video>
-        </div>
-      ))}
-
-      <br />
-      <br />
-
-      <div className="fixed-bottom d-flex justify-content-center">
-        {getGoalsResponse?.goals && getGoalsResponse?.goals.length > 0 && (
-          <div className="pagination-container">
-            <ReactPaginate
-              onPageChange={handlePageClick}
-              pageRangeDisplayed={1}
-              marginPagesDisplayed={1}
-              pageCount={pageCount}
-              forcePage={currentPage}
-              nextLabel=">"
-              nextLinkClassName="page-link"
-              previousLabel="<"
-              previousLinkClassName="page-link"
-              pageClassName="page-item"
-              breakClassName="page-item"
-              pageLinkClassName="page-link"
-              breakLinkClassName="page-link"
-              containerClassName="pagination"
-              activeClassName="active"
-            />
+        {!loading && (
+          <div className="feed-meta" aria-live="polite">
+            {total} {total === 1 ? 'goal' : 'goals'}
           </div>
         )}
       </div>
+
+      {loading && (
+        <div className="goals-grid" aria-busy="true" aria-label="Loading goals">
+          {[0, 1, 2, 3].map((i) => (
+            <div className="skeleton-card" key={i}>
+              <div className="loading-skeleton skeleton-media"></div>
+              <div className="skeleton-body">
+                <div className="loading-skeleton skeleton-line" style={{width: '90%'}}></div>
+                <div className="loading-skeleton skeleton-line" style={{width: '70%'}}></div>
+                <div className="loading-skeleton skeleton-line"></div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!loading && goals.length === 0 && (
+        <div className="empty-state">
+          <div className="empty-state-icon" aria-hidden="true">
+            ◎
+          </div>
+          <h3>No goals found</h3>
+          <p>Try a different filter or clear your search to see more goals.</p>
+          {hasFilters && (
+            <button type="button" className="btn btn-accent btn-sm mt-3" onClick={reset}>
+              Clear filters
+            </button>
+          )}
+        </div>
+      )}
+
+      {!loading && goals.length > 0 && (
+        <>
+          <div className="goals-grid">
+            {goals.map((goal) => (
+              <div key={goal.id} data-cy="goal-container">
+                <Video goal={goal} onDelete={() => handleDeleteGoal(goal)}></Video>
+              </div>
+            ))}
+          </div>
+
+          <div ref={sentinelRef} className="infinite-sentinel" aria-hidden="true" />
+
+          <div className="feed-status" aria-live="polite">
+            {loadingMore && <span className="feed-status-pill">Loading more goals…</span>}
+            {!loadingMore && hasMore && <span className="feed-status-muted">Scroll for more</span>}
+            {!loadingMore && !hasMore && goals.length > 0 && (
+              <span className="feed-status-muted">You’re all caught up.</span>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

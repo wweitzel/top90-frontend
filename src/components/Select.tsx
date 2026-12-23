@@ -44,16 +44,18 @@ function Select({
       }
     }, 250);
     return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchText]);
 
   useEffect(() => {
     if (hadFirstInteraction) {
       onFirstInteraction();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hadFirstInteraction]);
 
   return (
-    <div className="form-group text-muted" style={{minWidth: '0px', width: '100%'}}>
+    <div className="form-group min-w-0" style={{width: '100%'}}>
       <label className="form-label" htmlFor={dropdownId}>
         {label}
       </label>
@@ -62,7 +64,7 @@ function Select({
           <button
             onClick={() => setHadFirstInteraction(true)}
             type="button"
-            className="btn btn-secondary dropdown-toggle w-100 text-left shadow-sm rounded-pill border-none text-start text-muted overflow-hidden"
+            className="btn btn-secondary dropdown-toggle w-100 text-start overflow-hidden"
             id={dropdownId}
             data-bs-toggle="dropdown"
             aria-haspopup="true"
@@ -70,25 +72,38 @@ function Select({
             data-offset="10,20"
           >
             <span
-              className="d-inline-block"
-              style={{maxWidth: '90%', overflowX: 'clip', textOverflow: 'ellipsis'}}
+              className="d-inline-block align-middle"
+              style={{
+                maxWidth: 'calc(100% - 16px)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
             >
               {currentOption?.displayName || 'All'}
             </span>
           </button>
           <div
             className="dropdown-menu overflow-auto w-100 pt-0 shadow"
-            style={{maxHeight: isMobile ? '250px' : '300px'}}
+            style={{maxHeight: isMobile ? '260px' : '320px'}}
             aria-labelledby={dropdownId}
             role="menu"
           >
             {showSearchInput && (
-              <div style={{padding: '7px 5px'}}>
+              <div
+                style={{
+                  padding: '8px 6px 6px',
+                  position: 'sticky',
+                  top: 0,
+                  background: 'inherit',
+                  zIndex: 1,
+                }}
+              >
                 <input
                   type="text"
                   className="form-control"
                   id={`${label}-search`}
-                  placeholder="Search"
+                  placeholder={`Search ${label?.toLowerCase() || ''}...`}
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
                   autoComplete="off"
@@ -103,8 +118,9 @@ function Select({
                 onClick={() => onChange(0)}
                 aria-selected={!currentOption}
                 role="option"
+                type="button"
               >
-                All
+                All {label ? label.toLowerCase() + 's' : ''}
               </button>
             )}
             {options &&
@@ -125,6 +141,7 @@ function Select({
                     onClick={() => onChange(option.value)}
                     aria-selected={currentOption && currentOption.value === option.value}
                     role="option"
+                    type="button"
                   >
                     {option.displayName}
                   </button>

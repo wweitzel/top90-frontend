@@ -22,45 +22,46 @@ function FixtureRow({fixture}: FixtureRowProps) {
     return `${hours}:${minutes} ${ampm}`;
   }
 
+  function formattedDate(date: Date) {
+    return date.toLocaleDateString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    });
+  }
+
   return (
-    <>
-      <Link
-        className="btn btn-secondary d-flex align-items-center border w-100 shadow-sm text-muted mb-2"
-        key={fixture.id}
-        to={`/fixtures/${fixture.id}`}
-      >
-        <div className="d-flex justify-content-between h-100 w-100">
-          <div className="d-flex flex-column">
-            <div className="d-flex align-items-center">
-              <img
-                className="me-2"
-                src={top90Url(fixture.teams.home.logo)}
-                alt="Home team logo"
-                style={{maxWidth: '20px'}}
-                width={20}
-                height={20}
-              ></img>
-              <div>{fixture.teams.home.name}</div>
-            </div>
-            <div className="d-flex align-items-center">
-              <img
-                className="me-2"
-                src={top90Url(fixture.teams.away.logo)}
-                alt="Away team logo"
-                style={{maxWidth: '20px'}}
-                width={20}
-                height={20}
-              ></img>
-              <div>{fixture.teams.away.name}</div>
-            </div>
-          </div>
-          <div className="d-flex flex-column align-items-start">
-            <div>{date.toDateString()}</div>
-            <div>{formattedTime(date)}</div>
-          </div>
+    <Link className="fixture-card" key={fixture.id} to={`/fixtures/${fixture.id}`}>
+      <div className="fixture-teams">
+        <div className="fixture-team">
+          <img
+            className="fixture-team-logo"
+            src={top90Url(fixture.teams.home.logo)}
+            alt={`${fixture.teams.home.name} logo`}
+            width={24}
+            height={24}
+            loading="lazy"
+          ></img>
+          <span className="fixture-team-name">{fixture.teams.home.name}</span>
         </div>
-      </Link>
-    </>
+        <div className="fixture-team">
+          <img
+            className="fixture-team-logo"
+            src={top90Url(fixture.teams.away.logo)}
+            alt={`${fixture.teams.away.name} logo`}
+            width={24}
+            height={24}
+            loading="lazy"
+          ></img>
+          <span className="fixture-team-name">{fixture.teams.away.name}</span>
+        </div>
+      </div>
+      <div className="fixture-meta">
+        <div className="fixture-date">{formattedDate(date)}</div>
+        <div className="fixture-time">{formattedTime(date)}</div>
+        <div className="fixture-cta">View goals ›</div>
+      </div>
+    </Link>
   );
 }
 

@@ -1,9 +1,7 @@
 import {useEffect, useState} from 'react';
 
-import {BrightnessHigh, QuestionCircle} from 'react-bootstrap-icons';
+import {BrightnessHigh, MoonStars, QuestionCircle} from 'react-bootstrap-icons';
 import {NavLink, Outlet, useMatch} from 'react-router-dom';
-import logoBlack from '../assets/top90logo-black.avif';
-import logoWhite from '../assets/top90logo-white.avif';
 import {useLongPress} from '../hooks/useLongPress';
 import {useTheme} from '../hooks/useTheme';
 import About from './About';
@@ -12,26 +10,18 @@ import Modal from './Modal';
 
 declare const bootstrap: any;
 
-const DARK = 'dark';
-
-function getLogo(theme: string) {
-  return theme === DARK ? logoWhite : logoBlack;
-}
-
 function Header() {
   // Child components can attach a reset function to this state via the outlet context
   // so that the header can reset some state that they control.
   const [resetFn, setResetFn] = useState<() => void>();
   const {theme, setTheme} = useTheme();
-  const [logo, setLogo] = useState(getLogo(theme));
-
   const [loginModal, setLoginModal] = useState<any>();
 
   const handleLongPress = () => {
-    loginModal.toggle();
+    loginModal?.toggle();
   };
 
-  const {isPressed, handlers} = useLongPress({
+  const {handlers} = useLongPress({
     onLongPress: handleLongPress,
     duration: 2000,
   });
@@ -43,103 +33,96 @@ function Header() {
       });
       setLoginModal(aboutModal);
     }
-  }, []);
+  }, [loginModal]);
 
-  useEffect(() => {
-    const logoToDisplay = getLogo(theme);
-    setLogo(logoToDisplay);
-  }, [theme]);
-
-  const fixturesActive = Boolean(useMatch('/fixtures'));
+  const fixturesActive = Boolean(useMatch('/fixtures/*'));
   const goalsDrilldownActive = Boolean(useMatch('/goals/:goalId'));
-  const homeActive = Boolean(useMatch('/goals')) || (!fixturesActive && !goalsDrilldownActive);
+  const homeActive = Boolean(useMatch('/')) || (!fixturesActive && !goalsDrilldownActive);
+  const isDark = theme === 'dark';
 
   return (
-    <div className="container d-flex justify-content-center">
-      <div className="top90-app-container">
-        <div className="d-flex flex-column justify-content-center">
-          <div
-            style={{
-              marginBottom: '-36px',
-            }}
-            className="align-self-end"
-          >
-            <button
-              onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-              className="btn btn-lg p-2 pt-0 pb-1 mt-2"
-              style={{
-                position: 'relative',
-                zIndex: '1',
+    <div className="app-shell">
+      <div className="app-container">
+        <header className="site-header">
+          <div className="nav-bar">
+            <div
+              className="brand"
+              onClick={() => (resetFn ? resetFn() : undefined)}
+              role="button"
+              tabIndex={0}
+              aria-label="top90 home"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  resetFn && resetFn();
+                }
               }}
+              {...handlers}
+              style={{WebkitTouchCallout: 'none'}}
             >
-              <BrightnessHigh />
-            </button>
-            <button
-              type="button"
-              className="btn btn-lg p-2 pt-0 pb-1 mt-2"
-              data-bs-toggle="modal"
-              data-bs-target="#aboutModal"
-            >
-              <QuestionCircle />
-            </button>
-            <Modal id="aboutModal" title="About">
-              <About />
-            </Modal>
-            <Modal id="loginModal" title="Login">
-              <Login />
-            </Modal>
-          </div>
-          <img
-            {...handlers}
-            className="align-self-center"
-            height={250}
-            src={logo}
-            onClick={resetFn}
-            alt="logo"
-            role="button"
-            style={{
-              WebkitTouchCallout: 'none',
-            }}
-          />
-        </div>
+              <div className="brand-name">
+                <div className="brand-wordmark">
+                  top<span>90</span>
+                </div>
+                <span className="brand-tagline">The beautiful game, on demand</span>
+              </div>
+            </div>
 
-        {!goalsDrilldownActive && (
-          <ul className="nav nav-tabs" role="tablist">
-            <li className="nav-item">
+            <div className="nav-actions">
+              <button
+                onClick={() => setTheme(isDark ? 'light' : 'dark')}
+                className="icon-btn"
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                type="button"
+              >
+                {isDark ? <BrightnessHigh size={18} /> : <MoonStars size={18} />}
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                data-bs-toggle="modal"
+                data-bs-target="#aboutModal"
+                aria-label="About top90"
+                title="About top90"
+              >
+                <QuestionCircle size={18} />
+              </button>
+            </div>
+          </div>
+
+          {!goalsDrilldownActive && (
+            <nav className="page-nav" aria-label="Primary">
               <NavLink
                 to="/"
-                className={({isActive}) => {
-                  return `nav-link ${isActive ? 'active' : ''}`;
-                }}
-                id="home-tab"
-                type="button"
-                aria-controls="home"
-                aria-selected={homeActive}
+                end
+                className={({isActive}) => `nav-pill ${isActive ? 'active' : ''}`}
+                aria-current={homeActive ? 'page' : undefined}
               >
-                Home
+                <span>Goals</span>
               </NavLink>
-            </li>
-            <li className="nav-item">
               <NavLink
                 to="/fixtures"
-                className={({isActive}) => {
-                  return `nav-link ${isActive ? 'active' : ''}`;
-                }}
-                id="fixtures-tab"
-                type="button"
-                aria-controls="fixtures"
-                aria-selected={fixturesActive}
+                className={({isActive}) => `nav-pill ${isActive ? 'active' : ''}`}
+                aria-current={fixturesActive ? 'page' : undefined}
               >
-                Fixtures
+                <span>Fixtures</span>
               </NavLink>
-            </li>
-          </ul>
-        )}
+            </nav>
+          )}
+        </header>
 
-        <div className="tab-content">
+        <main className="page-content">
           <Outlet context={[resetFn, setResetFn]} />
-        </div>
+        </main>
       </div>
+
+      <Modal id="aboutModal" title="About top90">
+        <About />
+      </Modal>
+      <Modal id="loginModal" title="Admin Login">
+        <Login />
+      </Modal>
     </div>
   );
 }
