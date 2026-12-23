@@ -5,6 +5,7 @@ import {NavLink, Outlet, useMatch} from 'react-router-dom';
 import {useLongPress} from '../hooks/useLongPress';
 import {useTheme} from '../hooks/useTheme';
 import About from './About';
+import BackToTop from './BackToTop';
 import Login from './Login';
 import Modal from './Modal';
 
@@ -116,6 +117,8 @@ function Header() {
           <Outlet context={[resetFn, setResetFn]} />
         </main>
       </div>
+
+      <BackToTop />
 
       <Modal id="aboutModal" title="About top90">
         <About />

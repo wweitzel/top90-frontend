@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {ChevronDown, ChevronUp, Funnel} from 'react-bootstrap-icons';
+import {ChevronDown, ChevronUp, Funnel, X} from 'react-bootstrap-icons';
 import {useOutletContext} from 'react-router-dom';
 import Input from '../components/Input';
 import Select from '../components/Select';
@@ -198,11 +198,21 @@ function Goals() {
         {(isMobile || hasFilters) && (
           <div className="filter-panel-header">
             <div className="filter-panel-actions">
-              {hasFilters && <span className="filter-active-pill">Filters on</span>}
               {hasFilters && (
-                <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>
-                  Clear
-                </button>
+                <div className="filter-active-bar">
+                  <span className="filter-active-dot" aria-hidden="true" />
+                  <span className="filter-active-label">Filters on</span>
+                  <span className="filter-active-divider" aria-hidden="true" />
+                  <button
+                    type="button"
+                    className="filter-clear-btn"
+                    onClick={reset}
+                    aria-label="Clear all filters"
+                  >
+                    <X size={13} />
+                    <span>Clear</span>
+                  </button>
+                </div>
               )}
               {isMobile && (
                 <button
